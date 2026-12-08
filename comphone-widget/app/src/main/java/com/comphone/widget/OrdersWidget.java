@@ -66,6 +66,14 @@ public class OrdersWidget extends AppWidgetProvider {
                 ctx.startActivity(o);
                 return;
             }
+            if (intent.getIntExtra("detail", 0) == 1) {
+                Intent o = new Intent(ctx, MainActivity.class);
+                o.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                o.putExtra("oid", intent.getIntExtra("id", 0));
+                o.putExtra("otype", intent.getStringExtra("type"));
+                ctx.startActivity(o);
+                return;
+            }
             if (intent.getIntExtra("open", 0) == 1) {
                 Intent o = new Intent(Intent.ACTION_VIEW, Uri.parse(Api.BASE + "/app"));
                 o.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

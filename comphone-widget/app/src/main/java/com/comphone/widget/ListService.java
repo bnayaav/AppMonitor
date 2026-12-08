@@ -53,7 +53,9 @@ public class ListService extends RemoteViewsService {
             if (!it.optString("url").isEmpty()) open0.putExtra("url", it.optString("url")); else open0.putExtra("open", 1);
             v.setOnClickFillInIntent(R.id.check, info ? open0 : fill);
             Intent open = new Intent();
-            if (!it.optString("url").isEmpty()) open.putExtra("url", it.optString("url")); else open.putExtra("open", 1);
+            if (!it.optString("url").isEmpty()) open.putExtra("url", it.optString("url"));
+            else if (!info && it.optInt("id") > 0 && ("order".equals(it.optString("type")) || "task".equals(it.optString("type")))) { open.putExtra("detail", 1); open.putExtra("type", it.optString("type")); open.putExtra("id", it.optInt("id")); }
+            else open.putExtra("open", 1);
             v.setOnClickFillInIntent(R.id.text, open);
             return v;
         }

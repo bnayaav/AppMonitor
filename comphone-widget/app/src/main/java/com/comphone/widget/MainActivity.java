@@ -112,6 +112,13 @@ public class MainActivity extends Activity {
             if (!Api.prefs(this).getString("emp", "").isEmpty()) newListDialog();
         }
         if (!Api.prefs(this).getString("emp", "").isEmpty() && root.getChildCount() > 0 && listBox != null) loadList();
+        Intent gi = getIntent();
+        if (gi != null && gi.getIntExtra("oid", 0) > 0 && !Api.prefs(this).getString("emp", "").isEmpty()) {
+            int oid = gi.getIntExtra("oid", 0);
+            String oty = gi.getStringExtra("otype");
+            gi.removeExtra("oid");
+            showItem(oty == null ? "order" : oty, oid);
+        }
     }
 
     LinearLayout listBox, tabs;
@@ -391,6 +398,17 @@ public class MainActivity extends Activity {
             if (!it.optString("sub").isEmpty()) col.addView(b);
             r.addView(chk);
             r.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            final String itType = it.optString("type");
+            final int itId = it.optInt("id");
+            if (!info && itId > 0 && ("order".equals(itType) || "task".equals(itType))) {
+                col.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showItem(itType, itId); } });
+                col.setBackgroundResource(android.R.drawable.list_selector_background);
+            }
+            final String itPhone = it.optString("phone");
+            if (!itPhone.isEmpty()) {
+                r.addView(iconBtn("📞", new View.OnClickListener() { public void onClick(View v) { callPhone(itPhone); } }));
+                r.addView(iconBtn("💬", new View.OnClickListener() { public void onClick(View v) { waPhone(itPhone); } }));
+            }
             if (!info) chk.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     chk.setText("◉");
@@ -408,5 +426,190 @@ public class MainActivity extends Activity {
             listBox.addView(r);
         }
         if (delBtn != null) listBox.addView(delBtn);
+    }
+
+    TextView iconBtn(String ic, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(ic);
+        t.setTextSize(22);
+        t.setGravity(Gravity.CENTER);
+        int pd = (int) (8 * getResources().getDisplayMetrics().density);
+        t.setPadding(pd, pd, pd, pd);
+        t.setBackgroundResource(android.R.drawable.list_selector_background);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    void callPhone(String p) {
+        try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Api.localPhone(p)))); }
+        catch (Exception e) { toast("אין אפליקציית חיוג"); }
+    }
+
+    void waPhone(String p) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + Api.intlPhone(p)))); }
+        catch (Exception e) { toast("וואטסאפ לא נמצא"); }
+    }
+
+    void toast(String m) { android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show(); }
+
+    void showItem(final String type, final int id) {
+        final SharedPreferences p = Api.prefs(this);
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    final JSONObject o = new JSONObject(Api.get("/app/api/widget/item?code=" + Api.enc(p.getString("code", "")) + "&type=" + Api.enc(type) + "&id=" + id));
+                    runOnUiThread(new Runnable() { public void run() { if (!isFinishing()) itemDialog(o); } });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() { public void run() { toast(e.getMessage()); } });
+                }
+            }
+        }).start();
+    }
+
+    static String nz(JSONObject o, String k) { return o.isNull(k) ? "" : o.optString(k, ""); }
+
+    void itemDialog(final JSONObject o) {
+        final boolean task = "task".equals(o.optString("type"));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int pd = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pd, pd / 2, pd, 0);
+        StringBuilder sb = new StringBuilder();
+        if (task) {
+            sb.append(nz(o, "title"));
+            if (!nz(o, "details").isEmpty()) sb.append("\n\n").append(nz(o, "details"));
+        } else {
+            sb.append(nz(o, "item"));
+            if (o.optInt("qty", 1) > 1) sb.append("  ×").append(o.optInt("qty"));
+            if (!nz(o, "customer").isEmpty()) sb.append("\n\n👤 ").append(nz(o, "customer"));
+            if (!nz(o, "phone").isEmpty()) sb.append("\n📱 ").append(Api.localPhone(nz(o, "phone")));
+            if (!nz(o, "price").isEmpty()) sb.append("\n💰 ₪").append(nz(o, "price"));
+            if (!nz(o, "supplier").isEmpty()) sb.append("\n🏪 ").append(nz(o, "supplier"));
+            if (!nz(o, "status_name").isEmpty()) sb.append("\n📌 ").append(nz(o, "status_name"));
+            if (!nz(o, "notes").isEmpty()) sb.append("\n📝 ").append(nz(o, "notes"));
+        }
+        TextView tv = new TextView(this);
+        tv.setText(sb.toString());
+        tv.setTextSize(16);
+        tv.setTextColor(Color.parseColor("#111827"));
+        tv.setTextIsSelectable(true);
+        tv.setTextDirection(View.TEXT_DIRECTION_RTL);
+        box.addView(tv);
+        final String ph = nz(o, "phone");
+        if (!ph.isEmpty()) {
+            LinearLayout br = new LinearLayout(this);
+            br.setOrientation(LinearLayout.HORIZONTAL);
+            Button c = new Button(this);
+            c.setText("📞 התקשר");
+            c.setAllCaps(false);
+            c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { callPhone(ph); } });
+            Button w = new Button(this);
+            w.setText("💬 וואטסאפ");
+            w.setAllCaps(false);
+            w.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { waPhone(ph); } });
+            br.addView(c, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            br.addView(w, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            box.addView(br);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new AlertDialog.Builder(this).setTitle((task ? "משימה #" : "הזמנה #") + o.optInt("id")).setView(sv)
+            .setPositiveButton("✏️ עריכה", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { editDialog(o); } })
+            .setNegativeButton("סגירה", null).show();
+    }
+
+    EditText field(LinearLayout box, String label, String val, int type) {
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextSize(13);
+        l.setTextColor(Color.parseColor("#6B7280"));
+        l.setPadding(0, 18, 0, 0);
+        box.addView(l);
+        EditText e = new EditText(this);
+        e.setText(val);
+        e.setInputType(type);
+        e.setTextDirection(View.TEXT_DIRECTION_RTL);
+        box.addView(e);
+        return e;
+    }
+
+    void editDialog(final JSONObject o) {
+        final boolean task = "task".equals(o.optString("type"));
+        final int id = o.optInt("id");
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int pd = (int) (20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pd, 0, pd, 0);
+        final int TXT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+        final int MULTI = TXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+        final EditText eTitle, eDet, eItem, eQty, eCust, ePh, ePr, eSup, eNotes;
+        if (task) {
+            eTitle = field(box, "משימה", nz(o, "title"), TXT);
+            eDet = field(box, "פרטים", nz(o, "details"), MULTI);
+            eItem = eQty = eCust = ePh = ePr = eSup = eNotes = null;
+        } else {
+            eTitle = eDet = null;
+            eItem = field(box, "מוצר", nz(o, "item"), MULTI);
+            eQty = field(box, "כמות", String.valueOf(Math.max(1, o.optInt("qty", 1))), InputType.TYPE_CLASS_NUMBER);
+            eCust = field(box, "שם הלקוח", nz(o, "customer"), TXT);
+            ePh = field(box, "טלפון", Api.localPhone(nz(o, "phone")), InputType.TYPE_CLASS_PHONE);
+            ePr = field(box, "מחיר ללקוח ₪", nz(o, "price"), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            eSup = field(box, "ספק", nz(o, "supplier"), TXT);
+            eNotes = field(box, "הערות", nz(o, "notes"), MULTI);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("עריכה #" + id).setView(sv)
+            .setPositiveButton("שמירה", null).setNegativeButton("ביטול", null).create();
+        dlg.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        final JSONObject b = new JSONObject();
+                        final String path;
+                        try {
+                            b.put("e", Api.prefs(MainActivity.this).getString("emp", ""));
+                            if (task) {
+                                if (eTitle.getText().toString().trim().isEmpty()) { toast("חסרה משימה"); return; }
+                                b.put("title", eTitle.getText().toString().trim());
+                                b.put("details", eDet.getText().toString().trim());
+                                path = "/app/api/tasks/" + id;
+                            } else {
+                                String it = eItem.getText().toString().trim();
+                                if (it.isEmpty()) { toast("חסר מוצר"); return; }
+                                String ph = ePh.getText().toString().trim();
+                                if (!ph.isEmpty() && ph.replaceAll("\\D", "").length() < 9) { toast("מספר טלפון לא תקין"); return; }
+                                int q = 1;
+                                try { q = Math.max(1, Integer.parseInt(eQty.getText().toString().trim())); } catch (Exception ignored) {}
+                                b.put("edit", 1);
+                                b.put("item", it);
+                                b.put("qty", q);
+                                b.put("customer", eCust.getText().toString().trim());
+                                b.put("phone", ph);
+                                b.put("price", ePr.getText().toString().trim());
+                                b.put("supplier", eSup.getText().toString().trim());
+                                b.put("notes", eNotes.getText().toString().trim());
+                                path = "/app/api/orders/" + id;
+                            }
+                        } catch (Exception e) { toast(e.getMessage()); return; }
+                        final Button sb = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+                        sb.setEnabled(false);
+                        new Thread(new Runnable() {
+                            public void run() {
+                                try {
+                                    Api.post(MainActivity.this, path, b);
+                                    runOnUiThread(new Runnable() { public void run() { dlg.dismiss(); toast("נשמר ✓"); loadList(); OrdersWidget.refreshAll(MainActivity.this); } });
+                                } catch (final Exception e) {
+                                    runOnUiThread(new Runnable() { public void run() { sb.setEnabled(true); toast(e.getMessage()); } });
+                                }
+                            }
+                        }).start();
+                    }
+                });
+            }
+        });
+        dlg.show();
     }
 }
