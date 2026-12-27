@@ -514,9 +514,31 @@ public class MainActivity extends Activity {
         }
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
-        new AlertDialog.Builder(this).setTitle((task ? "משימה #" : "הזמנה #") + o.optInt("id")).setView(sv)
+        AlertDialog.Builder ab = new AlertDialog.Builder(this).setTitle((task ? "משימה #" : "הזמנה #") + o.optInt("id")).setView(sv)
             .setPositiveButton("✏️ עריכה", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { editDialog(o); } })
-            .setNegativeButton("סגירה", null).show();
+            .setNegativeButton("סגירה", null);
+        if (!task || o.optInt("order_id") > 0)
+            ab.setNeutralButton("🏷️ הדפס מדבקה", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { printLabel(task ? "task" : "order", o.optInt("id")); } });
+        ab.show();
+    }
+
+    // מדבקת הזמנה במדפסת המדבקות הגדולה בחנות: שם הלקוח, המוצר, המחיר והטלפון
+    void printLabel(final String type, final int id) {
+        toast("שולח למדפסת…");
+        new Thread(new Runnable() {
+            public void run() {
+                String m;
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("type", type);
+                    b.put("id", id);
+                    b.put("e", Api.prefs(MainActivity.this).getString("emp", ""));
+                    m = new JSONObject(Api.post(MainActivity.this, "/app/api/widget/label", b)).optString("msg", "נשלח למדפסת ✓");
+                } catch (Exception e) { m = "⚠️ " + e.getMessage(); }
+                final String msg = m;
+                runOnUiThread(new Runnable() { public void run() { android.widget.Toast.makeText(MainActivity.this, msg, android.widget.Toast.LENGTH_LONG).show(); } });
+            }
+        }).start();
     }
 
     EditText field(LinearLayout box, String label, String val, int type) {

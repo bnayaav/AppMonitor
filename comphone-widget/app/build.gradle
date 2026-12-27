@@ -7,7 +7,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((project.findProperty('vc') ?: '16') as Integer)
-        versionName '2.3'
+        versionName '2.4'
     }
     signingConfigs {
         fixed { storeFile file('comphone.jks'); storePassword 'comphone123'; keyAlias 'comphone'; keyPassword 'comphone123' }
