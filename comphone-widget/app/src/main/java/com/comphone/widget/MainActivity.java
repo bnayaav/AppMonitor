@@ -480,6 +480,9 @@ public class MainActivity extends Activity {
         if (task) {
             sb.append(nz(o, "title"));
             if (!nz(o, "details").isEmpty()) sb.append("\n\n").append(nz(o, "details"));
+        } else if (!nz(o, "todo").isEmpty()) {
+            // דף עבודה מסודר מהשרת: כל מוצר בשורה משלו עם הכמות והמפרט, ואחריו הלקוח, המחיר והסטטוס
+            sb.append(nz(o, "todo"));
         } else {
             sb.append(nz(o, "item"));
             if (o.optInt("qty", 1) > 1) sb.append("  ×").append(o.optInt("qty"));
