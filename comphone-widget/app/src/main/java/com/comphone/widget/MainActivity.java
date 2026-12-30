@@ -380,8 +380,9 @@ public class MainActivity extends Activity {
             r.setPadding(0, 10, 0, 10);
             final TextView chk = new TextView(this);
             final boolean info = !it.optString("icon").isEmpty();
-            chk.setText(info ? it.optString("icon") : "◯");
-            chk.setTextSize(info ? 20 : 26);
+            final String btn = it.optString("btn");
+            chk.setText(info ? it.optString("icon") : !btn.isEmpty() ? btn : "◯");
+            chk.setTextSize(info || !btn.isEmpty() ? 20 : 26);
             chk.setTextColor(Color.parseColor("#0F62FE"));
             chk.setPadding(8, 0, 24, 0);
             LinearLayout col = new LinearLayout(this);

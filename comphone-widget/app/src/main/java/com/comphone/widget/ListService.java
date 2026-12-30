@@ -44,7 +44,8 @@ public class ListService extends RemoteViewsService {
             v.setTextViewText(R.id.text, it.optString("text"));
             v.setTextViewText(R.id.sub, it.optString("sub"));
             boolean info = !it.optString("icon").isEmpty();
-            v.setTextViewText(R.id.check, info ? it.optString("icon") : it.optBoolean("pending") ? "◉" : "◯");
+            String btn = it.optString("btn");
+            v.setTextViewText(R.id.check, info ? it.optString("icon") : it.optBoolean("pending") ? "◉" : !btn.isEmpty() ? btn : "◯");
             Intent fill = new Intent();
             fill.putExtra("type", it.optString("type"));
             fill.putExtra("id", it.optInt("id"));
